@@ -1,0 +1,24 @@
+# Novin Hosh Reel · ویدیوی موشن گرافیک نوین هوش
+
+A 15-second, 1920×1080, 60 fps brand reel for **Novin Hosh (نوین هوش)**, built on
+the same code-only engine as `../reel.html`: one canvas for the picture, numpy
+synthesis for the sound. The text is Dari with a few English words.
+
+Brand: dark green `#0c2016`, lime `#c4f24b`, paper `#f4f7f2`, the N logo tile,
+Vazirmatn and Lalezar (both SIL Open Font License, in `fonts/`).
+
+| Time | Section | What happens |
+|---|---|---|
+| 0–2s | 01 Genesis · آغاز | A lime spark wires up a ring of neurons, squashes and snaps into a line |
+| 2–4.5s | 02 Form · شکل | Circle → square → triangle → sparkle → the logo tile; the N draws itself and the camera dives through it |
+| 4.5–7.5s | 03 Kinetic Type · تایپوگرافی | NOVIN HOSH drops in, then یاد بگیر (loading bar) · بساز (blocks) · بپرس (chat bubble + AI reply) · پیشرفت کن (rising chart) |
+| 7.5–10.9s | 04 Neural Net · شبکهٔ عصبی | 1,500 wired particles: sphere → "AI" + هوش مصنوعی → explosion through a warp tunnel |
+| 10.5–12.45s | 05 Data Field · داده | Brand-green band wipe into a rippling 576-cell grid |
+| 12.45–15s | 06 Novin Hosh | The dots fly into the logo lockup, subtitle «هوش مصنوعی، ساده و کاربردی» and the «نوین هوش را دنبال کنید» button, then everything collapses into one spark |
+
+## Rebuild
+```bash
+python3 soundtrack.py
+NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build
+```
+Open `reel.html` in a browser and click to play it live with sound.
