@@ -569,6 +569,7 @@ function s5(t) {
    lockup, it lands with a hit, then collapses back into a single spark.
    ===================================================================== */
 let PARTS = [], LOCK = null;
+const SLOGAN = V ? ['هوش مصنوعی را درست یاد بگیرید،', 'درست به‌کار ببرید.'] : ['هوش مصنوعی را درست یاد بگیرید، درست به‌کار ببرید.'];
 function lockupGeometry(c) {
   const S = V ? 280 : 230, fs = V ? 156 : 178;
   c.font = `800 ${fs}px ${VZ}`; const wN = c.measureText('Novin ').width, textW = wN + c.measureText('Hosh').width;
@@ -640,12 +641,14 @@ function s6(t) {
         const a = -G.uw / 2 + i * G.uw / 5, b = a + G.uw / 5, l = Math.max(a, -ul / 2), r = Math.min(b, ul / 2);
         if (r > l) { ctx.fillStyle = [C.forest, C.emerald, C.leaf, C.lime, C.paper][i]; ctx.fillRect(CX + l, uy, r - l, 10); }
       }
-      const sw = faWidth('هوش مصنوعی، ساده و کاربردی', 42, VZ, 600), rv = E.outCubic(prog(t, 13.62, 13.95));
-      ctx.save(); ctx.beginPath(); ctx.rect(CX + sw / 2 + 10 - (sw + 20) * rv, uy + 40, (sw + 20) * rv, 70); ctx.clip();
-      fa('هوش مصنوعی، ساده و کاربردی', CX, uy + 76, 42, C.soft, VZ, 600); ctx.restore();
+      SLOGAN.forEach((line, i) => {   // the site's headline, wiped in right to left
+        const sw = faWidth(line, 42, VZ, 600), rv = E.outCubic(prog(t, 13.62 + i * .12, 13.95 + i * .12)), ly = uy + 76 + i * 58;
+        ctx.save(); ctx.beginPath(); ctx.rect(CX + sw / 2 + 10 - (sw + 20) * rv, ly - 36, (sw + 20) * rv, 70); ctx.clip();
+        fa(line, CX, ly, 42, C.soft, VZ, 600); ctx.restore();
+      });
       const cp = E.outBack(prog(t, 13.82, 14.02), 2.4);
       if (cp > 0) {
-        const pw = faWidth('نوین هوش را دنبال کنید', 34, VZ, 800) + 120, ph = 72, py = uy + 152;
+        const pw = faWidth('نوین هوش را دنبال کنید', 34, VZ, 800) + 120, ph = 72, py = uy + 152 + (SLOGAN.length - 1) * 58;
         ctx.save(); ctx.translate(CX, py + ph / 2); ctx.scale(cp, cp);
         rrect(-pw / 2, -ph / 2, pw, ph, ph / 2); ctx.fillStyle = C.lime; ctx.fill();
         fa('نوین هوش را دنبال کنید', 22, 2, 34, C.bg, VZ, 800);

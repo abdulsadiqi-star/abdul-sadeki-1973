@@ -15,7 +15,7 @@ Vazirmatn and Lalezar (both SIL Open Font License, in `fonts/`).
 | 4.5–7.5s | 03 Kinetic Type · تایپوگرافی | NOVIN HOSH drops in, then یاد بگیر (loading bar) · بساز (blocks) · بپرس (chat bubble + AI reply) · پیشرفت کن (rising chart) |
 | 7.5–10.9s | 04 Neural Net · شبکهٔ عصبی | 1,500 wired particles: sphere → "AI" + هوش مصنوعی → explosion through a warp tunnel |
 | 10.5–12.45s | 05 Data Field · داده | Brand-green band wipe into a rippling 576-cell grid |
-| 12.45–15s | 06 Novin Hosh | The dots fly into the logo lockup, subtitle «هوش مصنوعی، ساده و کاربردی» and the «نوین هوش را دنبال کنید» button, then everything collapses into one spark |
+| 12.45–15s | 06 Novin Hosh | The dots fly into the logo lockup, the site's headline «هوش مصنوعی را درست یاد بگیرید، درست به‌کار ببرید.» and the «نوین هوش را دنبال کنید» button, then everything collapses into one spark |
 
 ## Rebuild
 ```bash
