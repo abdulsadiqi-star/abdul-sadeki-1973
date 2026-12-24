@@ -1,5 +1,5 @@
-// Deterministic frame renderer: window.draw(t) paints the frame at time t (seconds).
-const W = 1080, H = 1920, CX = 540, CY = 1040;
+// Deterministic frame renderer ("Navin Hoosh" series layout): window.draw(t) paints the frame at time t (seconds).
+const W = 1080, H = 1920;
 const ctx = document.getElementById('c').getContext('2d');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -54,74 +54,12 @@ function check(g, x, y, r, k = 1) {
   g.beginPath(); g.moveTo(-r * .45, 0); g.lineTo(-r * .1, r * .35); g.lineTo(r * .48, -r * .3); g.stroke(); g.restore();
 }
 
-// ---------- assets & card textures ----------
 const IMG = {};
 const loadImg = n => new Promise((res, rej) => { const i = new Image(); i.onload = () => { IMG[n] = i; res(); }; i.onerror = rej; i.src = `assets/${n}.png`; });
 function cover(g, img, x, y, w, h) {
   const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
   g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
 }
-const TEX = 320, PAD = 60, BLURS = [0, 6, 14, 24];
-let CARDS = [];
-function makeCard(bg, paint) {
-  const base = new OffscreenCanvas(TEX, TEX), g = base.getContext('2d');
-  rr(g, 0, 0, TEX, TEX, 30); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, TEX, TEX); paint(g);
-  return BLURS.map(b => {
-    if (!b) return base;
-    const c = new OffscreenCanvas(TEX + PAD * 2, TEX + PAD * 2), cg = c.getContext('2d');
-    cg.filter = `blur(${b}px)`; cg.drawImage(base, PAD, PAD); return c;
-  });
-}
-function buildCards() {
-  const c = 160;
-  const big = (bg, s, col, font = 'P', size = 70) => makeCard(bg, g => txt(g, s, c, c, size, col, 600, font));
-  const photo = (bg, name) => makeCard(bg, g => cover(g, IMG[name], 0, 0, TEX, TEX));
-  const codeCard = (lines) => makeCard('#1b2030', g => code(g, lines, 22, 160 - (lines.length - 1) * 19, 21, 38));
-  const tile = i => makeCard(COL[i], g => {
-    txt(g, fa(i + 1), c, 135, 150, '#fff', 800);
-    txt(g, ['User', 'Agent', 'Schema', 'Argument', 'Dispatch', 'Function', 'Runtime', 'Observation', 'Answer'][i], c, 255, 40, '#fff', 600, 'P');
-  });
-  CARDS = [
-    photo('#ffd3e0', 'boy'), tile(0), photo('#d6e9ff', 'robot'), codeCard(['{', ' "price":', '   "number"', '}']),
-    tile(2), big('#fff4cc', '500000', '#2a2140', 'P', 68), makeCard('#e9f0ff', g => { gear(g, 130, 140, 85, 9, .2, '#44506b'); gear(g, 225, 225, 60, 8, .5, '#6b7794'); }),
-    codeCard(['def dispatch(', '  tool_name,', '  arguments):', '  return ...']), tile(3), photo('#e6ddff', 'robot2'),
-    big('#ffe1ea', '10%', '#e0366d', 'P', 100), makeCard('#d9f6e5', g => check(g, c, c, 105)), tile(5),
-    codeCard(['def calculate_', '    discount(', '  price,', '  percent):']), big('#111826', 'Python', '#ffd45c'),
-    tile(7), big('#d9f6e5', '450000', '#14503a', 'P', 66), tile(8), big('#2b2168', 'Tool', '#fff', 'P', 80), tile(1)
-  ];
-}
-
-// ---------- spiral of cards (the reference look) ----------
-function key(t, pts) {
-  if (t <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) {
-    const [a, va] = pts[i - 1], [b, vb] = pts[i]; return lerp(va, vb, (t - a) / (b - a));
-  }
-  return pts[pts.length - 1][1];
-}
-const PER_REV = 12, LIVE = 24;
-function spiral(flow, innerVis) {
-  const base = Math.floor(flow), frac = flow - base;
-  for (let j = 0; j < LIVE; j++) {
-    const u = (j + frac) / PER_REV;                      // revolutions travelled from the centre
-    const id = ((j - base) % CARDS.length + CARDS.length) % CARDS.length;
-    const phi = u * Math.PI * 2;                         // counter-clockwise from the top
-    const R = key(u, [[0, 250], [.25, 330], [.5, 380], [.75, 480], [1, 780], [1.5, 840], [1.75, 960], [2, 1150]]);
-    const size = key(u, [[0, 45], [.25, 90], [.5, 130], [.75, 170], [1, 215], [1.5, 245], [2, 265]]);
-    let alpha = key(u, [[0, 0], [.15, .18], [.5, .4], [.75, .65], [1, 1]]);
-    const blur = key(u, [[0, 3], [.4, 2], [.7, 1], [.95, 0]]);
-    alpha *= u < .95 ? innerVis : 1;
-    if (alpha < .01) continue;
-    const x = CX - R * Math.sin(phi), y = CY - R * Math.cos(phi);
-    if (x < -size || x > W + size || y < -size || y > H + size) continue;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-phi); ctx.scale(size / TEX, size / TEX);
-    const lo = Math.floor(blur), mix = blur - lo;
-    const paint = (lv, a) => { const t = CARDS[id][lv]; ctx.globalAlpha = a; ctx.drawImage(t, -t.width / 2, -t.height / 2); };
-    paint(lo, alpha); if (mix > .02) paint(lo + 1, alpha * mix);
-    ctx.restore();
-  }
-}
-
 // ---------- shared layout ----------
 function pill(s, x, y, size, k = 1, bg = 'rgba(255,255,255,.16)', color = '#fff') {
   ctx.save(); ctx.globalAlpha *= clamp(k);
@@ -134,7 +72,7 @@ function rise(t0, t, fn, dy = 40) {
   const k = outCubic((t - t0) / .55); if (k <= 0) return;
   ctx.save(); ctx.globalAlpha *= k; ctx.translate(0, (1 - k) * dy); fn(); ctx.restore();
 }
-const PANEL = { x: 100, y: 770, w: 880, h: 600 };
+const PANEL = { x: 100, y: 770, w: 880, h: 600 };   // step visuals use these coordinates
 function panel(color) {
   const { x, y, w, h } = PANEL;
   ctx.save(); ctx.shadowColor = color + '55'; ctx.shadowBlur = 70;
@@ -227,72 +165,203 @@ const STEPS = [
   } }
 ];
 
-// ---------- scenes ----------
-let SCENES = [], TOTAL = 0;
-function heading(t, lines, sub, btn, at) {
-  const y0 = CY - 70 - (lines.length - 1) * 55;
-  ctx.save(); const g = ctx.createRadialGradient(CX, CY, 60, CX, CY, 520);
-  g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, CY - 520, W, 1040); ctx.restore();
-  lines.forEach((l, i) => rise(i ? (at.length > 3 ? at[1] : at[0] + .2) : at[0], t, () => txt(ctx, l, CX, y0 + i * 118, 86, '#fff', 800)));
-  const yb = y0 + (lines.length - 1) * 118;
-  rise(at[at.length - 2], t, () => txt(ctx, sub, CX, yb + 110, 40, '#c9ccd4', 400));
-  rise(at[at.length - 1], t, () => pill(btn, CX, yb + 215, 34));
+// ---------- backdrop: night city with holographic rings (series look) ----------
+const CY2 = '#6fdcff', RED = '#ff6b7a';
+let BG;
+const rand = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
+function buildBackdrop() {
+  BG = new OffscreenCanvas(W, H); const g = BG.getContext('2d');
+  let gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#01040d'); gr.addColorStop(.28, '#062b57'); gr.addColorStop(.52, '#04315e'); gr.addColorStop(.75, '#031a36'); gr.addColorStop(1, '#01060f');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let layer = 0; layer < 2; layer++) {
+    for (let x = -30; x < W; x += 60 + rand() * 70) {
+      const w = 60 + rand() * 80, tall = Math.abs(x - 500) < 200 ? 560 : 260;
+      const h = 160 + rand() * (layer ? 360 : tall), y = 1090 - h;
+      g.fillStyle = layer ? 'rgba(4,20,42,.82)' : 'rgba(3,14,32,.9)'; g.fillRect(x, y, w, h);
+      for (let yy = y + 14; yy < 1070; yy += 20) for (let xx = x + 8; xx < x + w - 10; xx += 16) {
+        const r = rand(); if (r > .62) continue;
+        g.fillStyle = r < .12 ? 'rgba(255,205,130,.55)' : 'rgba(130,200,255,.28)'; g.fillRect(xx, yy, 8, 6);
+      }
+    }
+  }
+  gr = g.createLinearGradient(0, 960, 0, 1200); gr.addColorStop(0, 'rgba(3,26,54,0)'); gr.addColorStop(1, 'rgba(3,26,54,1)');
+  g.fillStyle = gr; g.fillRect(0, 960, W, 240);
+  g.strokeStyle = 'rgba(90,180,255,.07)'; g.lineWidth = 2;
+  for (let y = 1150; y < H; y += 17) { g.beginPath(); for (let x = 0; x <= W; x += 30) g.lineTo(x, y + Math.sin(x * .03 + y) * 3); g.stroke(); }
+  gr = g.createRadialGradient(540, 820, 30, 540, 820, 640); gr.addColorStop(0, 'rgba(40,150,255,.34)'); gr.addColorStop(1, 'rgba(40,150,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
 }
-function stepScene(i, t, q) {
-  const s = STEPS[i], c = COL[i];
-  rise(.05, t, () => pill(`مرحلهٔ ${fa(i + 1)} از ۹`, CX, 505, 32, 1, c, '#0b0b10'));
-  rise(.15, t, () => txt(ctx, s.title, CX, 612, 68, '#fff', 800));
-  rise(.3, t, () => txt(ctx, s.en, CX, 703, 36, c, 500, 'P'));
+function backdrop(t) {
+  ctx.drawImage(BG, 0, 0);
+  ctx.save(); ctx.translate(540, 1045);
+  [[330, 62], [430, 88], [540, 118], [650, 150]].forEach(([rx, ry], i) => {
+    ctx.strokeStyle = `rgba(90,200,255,${.3 - i * .05})`; ctx.lineWidth = i ? 2 : 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 7); ctx.stroke();
+    ctx.setLineDash([24, 46]); ctx.lineDashOffset = t * (i % 2 ? 40 : -55); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx - 22, ry - 9, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.restore();
+  for (let i = 0; i < 38; i++) {
+    const x = (i * 283.7) % W + Math.sin(t * .4 + i) * 18, y = 1150 - ((t * (14 + i % 7 * 5) + i * 97) % 960);
+    ctx.fillStyle = i % 5 ? 'rgba(130,215,255,.45)' : 'rgba(255,200,120,.45)';
+    ctx.beginPath(); ctx.arc(x, y, 2 + i % 3, 0, 7); ctx.fill();
+  }
+}
+
+// ---------- series chrome ----------
+function chrome(part) {
+  box(ctx, 54, 64, 218, 64, 12, 'rgba(2,10,24,.85)', '#3f9fc4', 2);
+  txt(ctx, '✦ نوین هوش', 163, 97, 32, '#f4fbff', 800);
+  box(ctx, 882, 66, 142, 59, 10, '#7fe0ff');
+  txt(ctx, 'بخش ' + fa(part), 953, 96, 32, '#04182b', 800);
+  txt(ctx, 'AI-generated', 975, 1880, 26, 'rgba(255,255,255,.55)', 600, 'P');
+}
+// headline with [cyan] and {red} words, laid out right-to-left
+function rich(str, x, y, size) {
+  const parts = str.split(/(\[[^\]]*\]|\{[^}]*\})/).filter(Boolean).map(p =>
+    p[0] === '[' ? [p.slice(1, -1), CY2] : p[0] === '{' ? [p.slice(1, -1), RED] : [p, '#f4f8ff']);
+  ctx.save(); ctx.font = `800 ${size}px V, P`; ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ws = parts.map(([p]) => ctx.measureText(p).width);
+  let cx = x + ws.reduce((a, b) => a + b, 0) / 2;
+  ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+  parts.forEach(([p, c], i) => { ctx.fillStyle = c; ctx.fillText(p, cx, y); cx -= ws[i]; });
+  ctx.restore();
+}
+const HEADS = {
+  intro: ['مسیر کامل [Agent]', 'از سؤال کاربر تا [پاسخ نهایی]'],
+  s1: ['مرحلهٔ اول:', '[کاربر] سؤال می‌پرسد'], s2: ['[ایجنت] فکر می‌کند', 'و [ابزار] را انتخاب می‌کند'],
+  s3: ['[سکیما]: راهنمای ابزار', 'چه [ورودی‌هایی] لازم است؟'], s4: ['[آرگیومنت]:', 'مقدارهای [واقعی] از سؤال'],
+  s5: ['[دیسپچ]:', 'ابزار درست [پیدا] و [اجرا] می‌شود'], s6: ['[فنکشن]:', 'کار اصلی را [پایتون] انجام می‌دهد'],
+  s7: ['[رَن‌تایم]:', 'کد [واقعاً] اجرا می‌شود'], s8: ['[آبزرویشن]:', 'نتیجه به ایجنت [برمی‌گردد]'],
+  s9: ['و حالا [پاسخ نهایی]', 'به زبان [ساده]'], sum: ['خلاصهٔ مسیر:', '[فکر]، [اجرا]، [پاسخ]'],
+  outro: ['یاد بگیرید ساختن', '[ایجنت‌های هوشمند] را']
+};
+const NAMES = ['User', 'Agent', 'Schema', 'Argument', 'Dispatch', 'Function', 'Runtime', 'Observation', 'Answer'];
+
+function icon(i, x, y, s, a = 1) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.shadowColor = COL[i]; ctx.shadowBlur = 34;
+  box(ctx, x - s / 2, y - s / 2, s, s, s * .24, '#0b1020', COL[i], 4); ctx.restore();
+  ctx.save(); ctx.globalAlpha *= a; txt(ctx, fa(i + 1), x, y - s * .1, s * .42, COL[i], 800);
+  txt(ctx, NAMES[i], x, y + s * .29, Math.min(s * .15, s * 1.2 / NAMES[i].length), '#dbe8ff', 600, 'P'); ctx.restore();
+}
+function core(x, y, r, t) {
+  const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+  g.addColorStop(0, 'rgba(190,240,255,.95)'); g.addColorStop(.35, 'rgba(60,170,255,.55)'); g.addColorStop(1, 'rgba(40,120,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,220,255,.7)'; ctx.lineWidth = 3;
+  for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(x, y, r * .8, r * .26, t * .5 + k * Math.PI / 3, 0, 7); ctx.stroke(); }
+}
+function intro(t, q) {
+  core(540, 740, 190 + Math.sin(t * 2) * 8, t);
+  txt(ctx, '✦', 540, 742, 90, '#fff', 700, 'P');
+  const order = [...Array(9).keys()].map(i => { const a = t * .34 + i * Math.PI * 2 / 9; return { i, x: 540 + Math.cos(a) * 385, y: 750 + Math.sin(a) * 250, z: Math.sin(a) }; });
+  order.sort((p, n) => p.z - n.z).forEach(o => {
+    const k = outBack((t - .4 - o.i * .12) / .6); if (k <= 0) return;
+    icon(o.i, o.x, o.y, (125 + o.z * 28) * k, .75 + o.z * .25);
+  });
+  rise(q[3], t, () => pill('با یک مثال ساده: محاسبهٔ تخفیف', 540, 1100, 36, 1, '#7fe0ff', '#04182b'));
+}
+function step(i, t, q) {
+  const c = COL[i];
+  rise(.2, t, () => pill(`مرحلهٔ ${fa(i + 1)} از ۹ — ${STEPS[i].en}`, 540, 432, 26, 1, c, '#08101c'));
   const k = outBack((t - .1) / .7);
   ctx.save(); ctx.globalAlpha *= clamp((t - .1) / .3);
-  const my = PANEL.y + PANEL.h / 2;
-  ctx.translate(CX, my); ctx.rotate((1 - k) * -.35); ctx.scale(.35 + .65 * k, .35 + .65 * k); ctx.translate(-CX, -my);
-  panel(c); s.draw(t, q); ctx.restore();
-  rise(.9, t, () => txt(ctx, s.cap, CX, 1440, 40, '#c9ccd4', 500));
+  ctx.translate(540, 800); ctx.scale(.4 + .6 * k, .4 + .6 * k); ctx.rotate((1 - k) * -.2);
+  ctx.translate(-540, -(PANEL.y + PANEL.h / 2));
+  panel(c); STEPS[i].draw(t, q); ctx.restore();
+  for (let n = 0; n < 9; n++) box(ctx, 540 + (4 - n) * 40 - (n === i ? 16 : 8), 1136, n === i ? 32 : 16, 16, 8, n <= i ? COL[n] : 'rgba(255,255,255,.18)');
 }
 function summary(t, q) {
-  rise(.1, t, () => txt(ctx, 'خلاصهٔ مسیر', CX, 545, 76, '#fff', 800));
-  const names = [['User', 'سؤال'], ['Agent', 'تصمیم'], ['Schema', 'راهنما'], ['Argument', 'مقادیر'], ['Dispatch', 'اجرا'], ['Function', 'تابع'], ['Runtime', 'اجرای واقعی'], ['Observation', 'نتیجه'], ['Answer', 'پاسخ']];
   const at = [q[0], q[1], q[2], q[2] + .5, q[3], q[3] + .45, q[3] + .9, q[4], q[5]];
-  names.forEach(([en, f], i) => rise(at[i], t, () => {
-    const col = 2 - (i % 3), row = Math.floor(i / 3), x = 100 + col * 305, y = 660 + row * 250;   // right-to-left order
-    box(ctx, x, y, 270, 210, 34, '#10121a', COL[i], 4);
-    ctx.fillStyle = COL[i]; ctx.beginPath(); ctx.arc(x + 135, y + 52, 32, 0, 7); ctx.fill();
-    txt(ctx, fa(i + 1), x + 135, y + 55, 36, '#0b0b10', 800);
-    txt(ctx, en, x + 135, y + 122, 34, '#fff', 600, 'P'); txt(ctx, f, x + 135, y + 172, 32, '#b9bdc8', 400);
+  const fas = ['سؤال', 'تصمیم', 'راهنما', 'مقادیر', 'اجرا', 'تابع', 'اجرای واقعی', 'نتیجه', 'پاسخ'];
+  NAMES.forEach((en, i) => rise(at[i], t, () => {
+    const x = 120 + (2 - (i % 3)) * 290, y = 450 + Math.floor(i / 3) * 220;
+    box(ctx, x, y, 260, 190, 30, 'rgba(8,14,30,.92)', COL[i], 4);
+    ctx.fillStyle = COL[i]; ctx.beginPath(); ctx.arc(x + 130, y + 48, 30, 0, 7); ctx.fill();
+    txt(ctx, fa(i + 1), x + 130, y + 51, 34, '#0b0b10', 800);
+    txt(ctx, en, x + 130, y + 112, 32, '#fff', 600, 'P'); txt(ctx, fas[i], x + 130, y + 157, 30, '#b9c8e0', 400);
   }));
-  rise(q[5] + .7, t, () => txt(ctx, 'فکر ← انتخاب ← اجرا ← نتیجه ← پاسخ', CX, 1465, 42, '#fff', 700));
 }
+function outro(t, q) {
+  core(540, 760, 300, t);
+  [0, 1, 4, 5, 6, 8].forEach((n, k) => { const a = t * .3 + k * Math.PI / 3; icon(n, 540 + Math.cos(a) * 410, 790 + Math.sin(a) * 290, 100, .85); });
+  rise(q[1], t, () => txt(ctx, '✦ نوین هوش', 540, 690, 104, '#fff', 800));
+  rise(q[1] + .4, t, () => txt(ctx, 'آموزش ساده و کاربردی هوش مصنوعی', 540, 800, 38, '#cfe8ff', 500));
+  rise(q[2], t, () => { const p = 1 + Math.sin(t * 6) * .025; ctx.translate(540, 905); ctx.scale(p, p); pill('+ دنبال کنید', 0, 0, 46, 1, '#ff4d7d', '#fff'); });
+}
+
+// ---------- presenter (cartoon) ----------
+const POSES = ['point', 'think', 'open', 'thumb', 'both'];
+const ME = {}; let PARTS, ENV = null;
+const loadMe = n => new Promise((res, rej) => { const i = new Image(); i.onload = () => { ME[n] = i; res(); }; i.onerror = rej; i.src = `assets/me/${n}.png`; });
+function buildGlow() {
+  for (const p of POSES) {
+    const c = new OffscreenCanvas(700, 820), g = c.getContext('2d');
+    for (const [blur, col] of [[46, 'rgba(60,170,255,.85)'], [20, 'rgba(130,225,255,.95)'], [8, 'rgba(160,235,255,.8)']]) {
+      g.shadowColor = col; g.shadowBlur = blur; g.drawImage(ME['body_' + p], 40, 40);
+    }
+    ME['glow_' + p] = c;
+  }
+}
+// pose timeline: [scene id, seconds into the scene, pose]
+const ACT = { intro: [[0, 'open'], [5.3, 'both'], [9.8, 'point']], s1: [[0, 'point'], [4.2, 'open']], s2: [[0, 'think'], [7.3, 'point']],
+  s3: [[0, 'open'], [2.7, 'point']], s4: [[0, 'open'], [4.3, 'point']], s5: [[0, 'think'], [2, 'point']], s6: [[0, 'open'], [6.8, 'point']],
+  s7: [[0, 'point'], [2.8, 'both']], s8: [[0, 'open'], [7.6, 'thumb']], s9: [[0, 'point'], [7.6, 'open'], [10.9, 'thumb']],
+  sum: [[0, 'open'], [1.5, 'point'], [8.8, 'both']], outro: [[0, 'both'], [5.6, 'thumb']] };
+// mouth shape from the loudness of the voice, held for 3 frames (0.1 s) to avoid flicker
+function mouth(t) {
+  if (!ENV) return 'C';
+  const i = Math.floor(t * 30), b = i - i % 3;
+  const lv = ((ENV[b] || 0) + (ENV[b + 1] || 0) + (ENV[b + 2] || 0)) / 3, n = Math.floor(b / 3);
+  if (lv < .09) return 'C';
+  if (lv < .26) return ['R', 'O', 'C', 'O'][n % 4];
+  return ['O', 'W', 'R', 'W', 'O', 'S'][n % 6];
+}
+function presenter(t, sc, lt) {
+  const tl = ACT[sc.id]; let k = 0; while (k < tl.length - 1 && lt >= tl[k + 1][0]) k++;
+  const pose = tl[k][1], since = k ? lt - tl[k][0] : lt;
+  const pop = 1 - .035 * (1 - outCubic(since / .25));
+  const sway = Math.sin(t * .9) * 5, breathe = 1 + Math.sin(t * 2.1) * .004;
+  ctx.save(); ctx.translate(270 + sway, 1920); ctx.scale(pop * 1, pop * breathe); ctx.translate(-270, -1920);
+  const [mx, my] = PARTS[pose].mouth, [ex, ey] = PARTS[pose].eyes;
+  ctx.drawImage(ME['glow_' + pose], -40, 1120);
+  ctx.drawImage(ME[`mouth_${pose}_${mouth(t)}`], mx, 1160 + my);
+  if ((t + 1.3) % 3.7 < .13) ctx.drawImage(ME['eyes_' + pose], ex, 1160 + ey);
+  ctx.restore();
+  const g = ctx.createLinearGradient(0, 1760, 0, 1920); g.addColorStop(0, 'rgba(1,6,15,0)'); g.addColorStop(1, 'rgba(1,6,15,.92)');
+  ctx.fillStyle = g; ctx.fillRect(0, 1760, W, 160);
+}
+
+// ---------- timeline ----------
+let SCENES = [], TOTAL = 0, PART = 12;
+window.setEnvelope = e => { ENV = e; };
 window.draw = function (t) {
   let n = 0; while (n < SCENES.length - 1 && t >= SCENES[n + 1].start) n++;
-  const sc = SCENES[n], lt = t - sc.start;
-  // spiral flow: steady drift plus an eased push at every scene change
-  let flow = 40 + t * .75;
-  SCENES.forEach((s, i) => { if (i) flow += 3 * inOut((t - s.start + .45) / 1.2); });
-  const vis = id => (id === 'intro' || id === 'outro') ? 1 : 0;
-  const inner = n ? lerp(vis(SCENES[n - 1].id), vis(sc.id), clamp(lt / .6)) : 1;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  spiral(flow, inner);
-  // content fades out just before the next scene
-  const outK = n < SCENES.length - 1 ? clamp((sc.start + sc.dur - t) / .35) : 1;
+  const sc = SCENES[n], lt = t - sc.start, q = sc.cues;
+  backdrop(t);
+  const outK = n < SCENES.length - 1 ? clamp((sc.start + sc.dur - t) / .3) : 1;
   ctx.save(); ctx.globalAlpha = outK;
-  const m = 1 - (1 - outK) * .08; ctx.translate(CX, CY); ctx.scale(m, m); ctx.translate(-CX, -CY);
-  if (sc.id === 'intro') heading(lt, ['مسیر کامل Agent', 'چگونه کار می‌کند؟'], 'از سؤال کاربر تا پاسخ نهایی', 'با یک مثال ساده: محاسبهٔ تخفیف', sc.cues);
-  else if (sc.id === 'sum') summary(lt, sc.cues);
-  else if (sc.id === 'outro') heading(lt, ['فکر. اجرا. پاسخ.'], 'ساختن ایجنت‌های هوشمند با Python', 'ما را دنبال کنید', sc.cues);
-  else stepScene(+sc.id.slice(1) - 1, lt, sc.cues);
+  const head = HEADS[sc.id];
+  rise(.1, lt, () => rich(head[0], 540, 225, 62));
+  rise(sc.id === 'intro' ? q[2] : .45, lt, () => rich(head[1], 540, 330, 62));
+  if (sc.id === 'intro') intro(lt, q);
+  else if (sc.id === 'sum') summary(lt, q);
+  else if (sc.id === 'outro') outro(lt, q);
+  else step(+sc.id.slice(1) - 1, lt, q);
   ctx.restore();
-  if (/^s\d$/.test(sc.id)) {                              // progress dots, right to left
-    const i = +sc.id.slice(1) - 1;
-    for (let k = 0; k < 9; k++) box(ctx, CX + (4 - k) * 46 - (k === i ? 18 : 9), 1525, k === i ? 36 : 18, 18, 9, k <= i ? COL[i] : '#333844');
-  }
+  presenter(t, sc, lt);
+  chrome(PART);
 };
 window.ready = (async () => {
   const cfg = await (await fetch('script.json')).json();
+  PART = cfg.part;
   cfg.scenes.forEach(s => { SCENES.push({ ...s, start: TOTAL }); TOTAL += s.dur; });
   await Promise.all(['boy', 'robot', 'robot2'].map(loadImg));
+  PARTS = await (await fetch('assets/me/parts.json')).json();
+  await Promise.all(POSES.flatMap(p => ['body_' + p, 'eyes_' + p, ...'CORSW'.split('').map(m => `mouth_${p}_${m}`)]).map(loadMe));
   await Promise.all(['400 20px V', '500 20px V', '700 20px V', '800 20px V', '400 20px P', '500 20px P', '600 20px P', '400 20px M', '700 20px M']
     .map(f => document.fonts.load(f, f.endsWith('V') ? 'سلام' : 'abc')));
-  buildCards();
+  buildBackdrop(); buildGlow();
   return { total: TOTAL, fps: cfg.fps };
 })();
