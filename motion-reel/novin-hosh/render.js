@@ -11,11 +11,12 @@ const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] :
 const WORKERS = +opt('--workers', 4);
 const ONLY = opt('--frames', null);
 const OUT = path.resolve(opt('--out', path.join(__dirname, 'build')));
-const page_url = 'file://' + path.join(__dirname, 'reel.html') + '?capture=1';
+const VERT = opt('--format', 'landscape') === 'vertical';
+const page_url = 'file://' + path.join(__dirname, 'reel.html') + '?capture=1' + (VERT ? '&format=vertical' : '');
 
 async function worker(frames, dir) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const page = await browser.newPage({ viewport: VERT ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 } });
   page.on('pageerror', e => console.error('page error:', e.message));
   await page.goto(page_url);
   await page.waitForFunction(() => window.READY === true);
@@ -27,7 +28,7 @@ async function worker(frames, dir) {
 }
 
 (async () => {
-  const dir = path.join(OUT, ONLY ? 'stills' : 'frames');
+  const dir = path.join(OUT, (ONLY ? 'stills' : 'frames') + (VERT ? '-vertical' : ''));
   fs.mkdirSync(dir, { recursive: true });
   const total = 900;
   const list = ONLY ? ONLY.split(',').map(Number) : [...Array(total).keys()];
@@ -39,6 +40,6 @@ async function worker(frames, dir) {
   const wav = path.join(__dirname, 'soundtrack.wav');
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', path.join(dir, 'f_%04d.jpg'),
     '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-tune', 'film', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', path.join(__dirname, 'novin-hosh.mp4')], { stdio: 'inherit' });
+    '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', path.join(__dirname, VERT ? 'novin-hosh-vertical.mp4' : 'novin-hosh.mp4')], { stdio: 'inherit' });
   process.exit(r.status);
 })();

@@ -10,7 +10,7 @@
   @font-face{font-family:Lz;src:url('fonts/lalezar-lat.woff2');unicode-range:U+0000-00FF}
   html,body{margin:0;height:100%;background:#000;overflow:hidden}
   body{display:grid;place-items:center}
-  canvas{width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;display:block;cursor:pointer}
+  canvas{max-width:100vw;max-height:100vh;display:block;cursor:pointer}
 </style>
 </head>
 <body>
@@ -22,7 +22,8 @@
    Every frame is a pure function of time t: frames render in any order,
    in parallel, with true sub-frame motion blur.
    ===================================================================== */
-const W = 1920, H = 1080, CX = W / 2, CY = H / 2;
+const V = new URLSearchParams(location.search).get('format') === 'vertical';   // 1080x1920 for Reels / Shorts / Telegram
+const W = V ? 1080 : 1920, H = V ? 1920 : 1080, CX = W / 2, CY = H / 2;
 const FPS = 60, DUR = 15, FRAMES = FPS * DUR;
 const SUB = 4, SHUTTER = 0.5;
 const BEAT = 0.5;                      // 120 BPM
@@ -37,7 +38,7 @@ const DISPLAY = '"Inter Display","Inter",sans-serif';
 const MONO = '"DejaVu Sans Mono","Liberation Mono",monospace';
 const LZ = 'Lz', VZ = 'Vz';
 
-const out = document.getElementById('out'), octx = out.getContext('2d');
+const out = document.getElementById('out'); out.width = W; out.height = H; const octx = out.getContext('2d');
 const scene = document.createElement('canvas'); scene.width = W; scene.height = H;
 const ctx = scene.getContext('2d');
 
@@ -93,6 +94,7 @@ function fa(str, x, y, size, col, font = LZ, weight = 400, align = 'center', c =
   c.direction = 'ltr'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 function faWidth(str, size, font = LZ, weight = 400) { ctx.font = `${weight} ${size}px ${font}`; return ctx.measureText(str).width; }
+const fitFa = (str, size, maxW = W - 160) => Math.min(size, size * maxW / faWidth(str, size));
 // letter-spaced latin label, centred on x
 function label(str, x, y, size, col, spacing = 8, weight = 700, alpha = 1) {
   ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${weight} ${size}px ${MONO}`; ctx.letterSpacing = `${spacing}px`;
@@ -257,7 +259,7 @@ function s2(t) {
     const pin = E.outBack(prog(t, 2 + c.d, 2.4 + c.d), 2.5); if (pin <= 0) return;
     const fly = E.inExpo(prog(t, 4.1, 4.45));
     const R = c.r * (1 + .07 * kick) * pin + fly * 1400, a = c.a + (t - 2) * c.sp;
-    ctx.save(); ctx.translate(CX + Math.cos(a) * R, CY + Math.sin(a) * R * .8); ctx.rotate(c.spin * t);
+    ctx.save(); ctx.translate(CX + Math.cos(a) * R * (V ? .8 : 1), CY + Math.sin(a) * R * (V ? 1.5 : .8)); ctx.rotate(c.spin * t);
     const s = c.size * Math.min(pin, 1.3); ctx.fillStyle = c.col; ctx.strokeStyle = c.col; ctx.lineWidth = 3;
     ctx.beginPath();
     if (c.type === 0) { ctx.arc(0, 0, s / 2, 0, 7); ctx.fill(); }
@@ -300,29 +302,33 @@ function s3(t) {
 function wBrand(t) {
   bg(C.bg);
   dotGrid(t, .08);
-  const size = 250, L = layout('NOVIN HOSH', size, -4), base = capBase(size) + 10;
-  ctx.font = `900 ${size}px ${DISPLAY}`; ctx.textBaseline = 'alphabetic';
-  let li = 0;
-  L.chars.forEach((ch, i) => {
-    if (ch === ' ') return; const n = li++;
-    const t0 = 4.5 + n * .04, p = prog(t, t0, t0 + .5);
-    if (p <= 0) return;
-    let y = (1 - E.outBack(p, 1.8)) * -900;
-    y += -E.inBack(prog(t, 5.2 + n * .025, 5.47 + n * .025), 2.2) * 1250;
-    const sq = spring(t, t0 + .27, 30, 9) * .16;
-    const depth = 6 * E.outCubic(prog(t, t0 + .3, t0 + .6));
-    const hosh = i > 5;
-    ctx.save(); ctx.translate(CX + L.xs[i] + L.ws[i] / 2, base + y); ctx.scale(1 + sq, 1 - sq); ctx.translate(-L.ws[i] / 2, 0);
-    for (let k = 6; k >= 1; k--) { ctx.fillStyle = k === 6 ? C.deep : (n % 2 ? C.forest : C.emerald); ctx.fillText(ch, k * depth, k * depth); }
-    ctx.fillStyle = hosh ? C.lime : C.paper; ctx.fillText(ch, 0, 0);
-    ctx.restore();
+  const lines = V ? ['NOVIN', 'HOSH'] : ['NOVIN HOSH'], size = V ? 270 : 250, gapY = size * 1.02;
+  let li = 0, first = 0, last = 0, widest = 0;
+  lines.forEach((str, row) => {
+    const L = layout(str, size, -4), base = capBase(size) + 10 + (row - (lines.length - 1) / 2) * gapY;
+    if (row === 0) first = base; last = base; widest = Math.max(widest, L.total);
+    ctx.textBaseline = 'alphabetic';
+    L.chars.forEach((ch, i) => {
+      if (ch === ' ') return; const n = li++;
+      const t0 = 4.5 + n * .04, p = prog(t, t0, t0 + .5);
+      if (p <= 0) return;
+      let y = (1 - E.outBack(p, 1.8)) * -900;
+      y += -E.inBack(prog(t, 5.2 + n * .025, 5.47 + n * .025), 2.2) * 1250;
+      const sq = spring(t, t0 + .27, 30, 9) * .16;
+      const depth = 6 * E.outCubic(prog(t, t0 + .3, t0 + .6));
+      const hosh = V ? row === 1 : i > 5;
+      ctx.save(); ctx.translate(CX + L.xs[i] + L.ws[i] / 2, base + y); ctx.scale(1 + sq, 1 - sq); ctx.translate(-L.ws[i] / 2, 0);
+      for (let k = 6; k >= 1; k--) { ctx.fillStyle = k === 6 ? C.deep : (n % 2 ? C.forest : C.emerald); ctx.fillText(ch, k * depth, k * depth); }
+      ctx.fillStyle = hosh ? C.lime : C.paper; ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
   });
   const fp = E.outCubic(prog(t, 4.85, 5.1)), fx = E.inBack(prog(t, 5.2, 5.42), 2);
   if (fp > 0) {
-    ctx.globalAlpha = fp; fa('نوین هوش', CX, base - .727 * size - 135 + (1 - fp) * 30 - fx * 600, 84, C.lime); ctx.globalAlpha = 1;
+    ctx.globalAlpha = fp; fa('نوین هوش', CX, first - .727 * size - 135 + (1 - fp) * 30 - fx * 600, 84, C.lime); ctx.globalAlpha = 1;
   }
-  const uw = L.total * E.outExpo(prog(t, 4.95, 5.25)), cut = L.total * E.inExpo(prog(t, 5.18, 5.42));
-  ctx.fillStyle = C.lime; ctx.fillRect(CX - L.total / 2 + cut, base + 44, Math.max(0, uw - cut), 14);
+  const uw = widest * E.outExpo(prog(t, 4.95, 5.25)), cut = widest * E.inExpo(prog(t, 5.18, 5.42));
+  ctx.fillStyle = C.lime; ctx.fillRect(CX - widest / 2 + cut, last + 44, Math.max(0, uw - cut), 14);
 }
 // words of an RTL phrase, each positioned so the whole phrase stays shaped and centred
 function faWords(str, size, font = LZ) {
@@ -336,13 +342,13 @@ function faWords(str, size, font = LZ) {
 }
 function wLearn(t) {
   bg(C.lime);
-  const t0 = 5.5, size = 270, yc = CY - 70, P = faWords('یاد بگیر', size);
+  const t0 = 5.5, size = fitFa('یاد بگیر', 270), yc = CY - 70, P = faWords('یاد بگیر', size);
   P.words.forEach((wd, i) => {
     if (t < t0 + i * .07) return;
     const s = lerp(1.9, 1, E.outExpo(prog(t, t0 + i * .07, t0 + i * .07 + .2)));
     ctx.save(); ctx.translate(wd.cx, yc); ctx.scale(s, s); fa(wd.w, 0, 0, size, C.bg); ctx.restore();
   });
-  const bx = CX - 450, by = CY + 150, bw = 900, bh = 26, f = E.inOutCubic(prog(t, 5.52, 5.95));
+  const bw = V ? 720 : 900, bx = CX - bw / 2 - (V ? 30 : 0), by = CY + 150, bh = 26, f = E.inOutCubic(prog(t, 5.52, 5.95));
   ctx.strokeStyle = C.bg; ctx.lineWidth = 3; rrect(bx, by, bw, bh, 13); ctx.stroke();
   if (f > 0) { ctx.fillStyle = C.bg; rrect(bx + 5, by + 5, (bw - 10) * f, bh - 10, 8); ctx.fill(); }
   ctx.font = `700 26px ${MONO}`; ctx.fillStyle = C.bg; ctx.textBaseline = 'middle';
@@ -380,7 +386,7 @@ function bubble(x, y, w, h, r, tailRight, c = ctx) {
 }
 function wAsk(t) {
   bg(C.paper);
-  const bw = 880, bh = 300, bx = CX - bw / 2 + 40, by = CY - 40 - bh / 2;
+  const bw = V ? 800 : 880, bh = 300, bx = CX - bw / 2 + (V ? 20 : 40), by = CY - 40 - bh / 2;
   const s = E.outBack(prog(t, 6.5, 6.72), 2.2);
   if (s > 0) {
     ctx.save(); ctx.translate(bx + bw, by + bh + 44); ctx.scale(s, s); ctx.translate(-(bx + bw), -(by + bh + 44));
@@ -401,7 +407,7 @@ function wAsk(t) {
   }
   const r = E.outBack(prog(t, 6.78, 6.94), 2.4);
   if (r > 0) {
-    const rx = CX - 470, ry = CY + 165, rw = 300, rh = 104;
+    const rx = V ? bx - 20 : CX - 470, ry = CY + 165, rw = 300, rh = 104;
     ctx.save(); ctx.translate(rx, ry + rh + 44); ctx.scale(r, r); ctx.translate(-rx, -(ry + rh + 44));
     bubble(rx, ry, rw, rh, 40, false); ctx.fillStyle = C.lime; ctx.fill();
     ctx.font = `900 54px ${DISPLAY}`; ctx.fillStyle = C.bg; ctx.textBaseline = 'middle'; ctx.fillText('AI', rx + 64, ry + rh / 2 + 2);
@@ -414,7 +420,7 @@ function wAsk(t) {
 }
 function wGrow(t) {
   bg(C.forest);
-  const n = 26, bw = W / n, pts = [];
+  const n = V ? 14 : 26, bw = W / n, pts = [];
   for (let i = 0; i < n; i++) {
     const g = E.outCubic(prog(t, 7.0 + i * .008, 7.26 + i * .008));
     const h = (.12 + .8 * Math.pow(i / (n - 1), 1.4)) * H * .78 * g * (1 + .06 * beatPulse(t, 8));
@@ -429,7 +435,7 @@ function wGrow(t) {
   if (k < n - 1) { const f = u - k; hx = lerp(pts[k][0], pts[k + 1][0], f); hy = lerp(pts[k][1], pts[k + 1][1], f); ctx.lineTo(hx, hy); }
   else { hx = pts[n - 1][0]; hy = pts[n - 1][1]; }
   ctx.stroke(); ctx.fillStyle = C.lime; ctx.beginPath(); ctx.arc(hx, hy, 12, 0, 7); ctx.fill();
-  const size = 250, yc = CY - 40, top = yc - size * .62, bot = yc + size * .62;
+  const size = fitFa('پیشرفت کن', 250), yc = CY - 40, top = yc - size * .62, bot = yc + size * .62;
   for (let j = 0; j < 3; j++) {
     const dir = j % 2 ? 1 : -1;
     const x = dir * (1 - E.outExpo(prog(t, 7.0 + j * .04, 7.3 + j * .04))) * W - dir * E.inExpo(prog(t, 7.36 + j * .02, 7.5)) * W;
@@ -456,8 +462,9 @@ const N3 = 1500, SPH = [], AIP = [], PCOL = [], PRAND = [], LINKS = [];
 }
 function initAI() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  x.font = `900 640px ${DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
-  x.fillText('AI', CX, CY + .727 * 640 / 2);
+  const AS = V ? 520 : 640;
+  x.font = `900 ${AS}px ${DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
+  x.fillText('AI', CX, CY + .727 * AS / 2);
   const d = x.getImageData(0, 0, W, H).data, pts = [], r = rng(11);
   for (let yy = 0; yy < H; yy += 4) for (let xx = 0; xx < W; xx += 4) if (d[(yy * W + xx) * 4 + 3] > 128) pts.push([xx, yy]);
   for (let i = pts.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [pts[i], pts[k]] = [pts[k], pts[i]]; }
@@ -537,7 +544,7 @@ function bands(t) {
     ctx.fillStyle = col; ctx.fillRect(i * bw - 1, y - 40, bw + 2, H + 120);
   });
 }
-const GC = 32, GR = 18, CELL = 60;
+const GC = V ? 18 : 32, GR = V ? 32 : 18, CELL = 60;
 function cellCenter(i) { return [(i % GC) * CELL + CELL / 2, Math.floor(i / GC) * CELL + CELL / 2]; }
 function s5(t) {
   bg(C.bg);
@@ -563,10 +570,16 @@ function s5(t) {
    ===================================================================== */
 let PARTS = [], LOCK = null;
 function lockupGeometry(c) {
-  const S = 230, gap = 56;
-  c.font = `800 178px ${VZ}`; const wN = c.measureText('Novin ').width, wH = c.measureText('Hosh').width;
-  const textW = wN + wH, blockW = S + gap + textW, x0 = CX - blockW / 2, iy = CY - 70 - S / 2;
-  return { S, x0, iy, tx: x0 + S + gap, wN, wH, textW, blockW, base: iy + 150, yc: iy + S / 2 };
+  const S = V ? 280 : 230, fs = V ? 156 : 178;
+  c.font = `800 ${fs}px ${VZ}`; const wN = c.measureText('Novin ').width, textW = wN + c.measureText('Hosh').width;
+  if (!V) {
+    const gap = 56, blockW = S + gap + textW, ix = CX - blockW / 2, iy = CY - 70 - S / 2, tx = ix + S + gap, base = iy + 150;
+    return { S, fs, ix, iy, tx, base, wN, textW, blockW, blockH: S, yc: iy + S / 2,
+      px: tx + textW, py: base + 66, palign: 'right', uy: iy + S + 46, uw: blockW, sigY: iy - 62 };
+  }
+  const ix = CX - S / 2, iy = CY - 420, base = iy + S + 70 + .7 * fs, py = base + 80;
+  return { S, fs, ix, iy, tx: CX - textW / 2, base, wN, textW, blockW: Math.max(textW, S), blockH: py + 40 - iy, yc: (iy + py + 40) / 2,
+    px: CX, py, palign: 'center', uy: py + 80, uw: textW, sigY: iy - 70 };
 }
 function drawIcon(c, x, y, S, tile, ink) {
   c.save(); c.translate(x + S / 2, y + S / 2); c.scale(S / 2, S / 2);
@@ -577,13 +590,13 @@ function drawIcon(c, x, y, S, tile, ink) {
 function initParticles() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const G = lockupGeometry(x); LOCK = G;
-  drawIcon(x, G.x0, G.iy, G.S, '#fff', null);
-  x.font = `800 178px ${VZ}`; x.fillStyle = '#fff'; x.fillText('Novin Hosh', G.tx, G.base);
+  drawIcon(x, G.ix, G.iy, G.S, '#fff', null);
+  x.font = `800 ${G.fs}px ${VZ}`; x.fillStyle = '#fff'; x.fillText('Novin Hosh', G.tx, G.base);
   const data = x.getImageData(0, 0, W, H).data, r = rng(2024), step = 6;
   for (let yy = 0; yy < H; yy += step) for (let xx = 0; xx < W; xx += step) {
     if (data[(yy * W + xx) * 4 + 3] > 128) {
       const cell = Math.floor(r() * GC * GR), [sx, sy] = cellCenter(cell);
-      const lime = xx < G.x0 + G.S + 5 || xx > G.tx + G.wN - 10;
+      const lime = (xx >= G.ix - 5 && xx <= G.ix + G.S + 5 && yy >= G.iy - 5 && yy <= G.iy + G.S + 5) || (yy > G.base - G.fs && xx > G.tx + G.wN - 10);
       PARTS.push({ tx: xx, ty: yy, sx: sx + (r() - .5) * 8, sy: sy + (r() - .5) * 8,
         d: r() * .2 + (xx / W) * .15, amp: (r() - .5) * 520, col: PAL[Math.floor(r() * 4)], end: lime ? C.lime : C.paper });
     }
@@ -616,15 +629,15 @@ function s6(t) {
     }
     if (lockA > 0) {
       ctx.globalAlpha = lockA;
-      drawIcon(ctx, G.x0, G.iy, G.S, C.lime, C.bg);
-      ctx.font = `800 178px ${VZ}`; ctx.fillStyle = C.paper; ctx.fillText('Novin ', G.tx, G.base);
+      drawIcon(ctx, G.ix, G.iy, G.S, C.lime, C.bg);
+      ctx.font = `800 ${G.fs}px ${VZ}`; ctx.fillStyle = C.paper; ctx.fillText('Novin ', G.tx, G.base);
       ctx.fillStyle = C.lime; ctx.fillText('Hosh', G.tx + G.wN, G.base);
       const fp = E.outCubic(prog(t, 13.58, 13.85));
-      ctx.save(); ctx.beginPath(); ctx.rect(G.tx - 20, G.base + 14, G.textW + 40, 110); ctx.clip();
-      fa('نوین هوش', G.tx + G.textW, G.base + 66 + (1 - fp) * 90, 76, C.soft, LZ, 400, 'right'); ctx.restore();
-      const ul = E.outExpo(prog(t, 13.55, 13.95)) * G.blockW, uy = G.iy + G.S + 46;
+      ctx.save(); ctx.beginPath(); ctx.rect(G.tx - 20, G.py - 52, G.textW + 40, 110); ctx.clip();
+      fa('نوین هوش', G.px, G.py + (1 - fp) * 90, 76, C.soft, LZ, 400, G.palign); ctx.restore();
+      const ul = E.outExpo(prog(t, 13.55, 13.95)) * G.uw, uy = G.uy;
       for (let i = 0; i < 5; i++) {
-        const a = -G.blockW / 2 + i * G.blockW / 5, b = a + G.blockW / 5, l = Math.max(a, -ul / 2), r = Math.min(b, ul / 2);
+        const a = -G.uw / 2 + i * G.uw / 5, b = a + G.uw / 5, l = Math.max(a, -ul / 2), r = Math.min(b, ul / 2);
         if (r > l) { ctx.fillStyle = [C.forest, C.emerald, C.leaf, C.lime, C.paper][i]; ctx.fillRect(CX + l, uy, r - l, 10); }
       }
       const sw = faWidth('هوش مصنوعی، ساده و کاربردی', 42, VZ, 600), rv = E.outCubic(prog(t, 13.62, 13.95));
@@ -639,13 +652,13 @@ function s6(t) {
         ctx.fillStyle = C.bg; sparkle(-pw / 2 + 44, 0, 15); ctx.fill(); ctx.restore();
       }
       ctx.globalAlpha = lockA * prog(t, 13.75, 14.0);
-      label('AI  ·  TECHNOLOGY  ·  FUTURE', CX, G.iy - 62 + (1 - E.outCubic(prog(t, 13.75, 14.05))) * 20, 22, C.lime, 6, 600);
+      label('AI  ·  TECHNOLOGY  ·  FUTURE', CX, G.sigY + (1 - E.outCubic(prog(t, 13.75, 14.05))) * 20, 22, C.lime, 6, 600);
       ctx.globalAlpha = 1;
     }
     ctx.restore();
     if (c1 > 0) {
-      const h = lerp(G.S, 8, c1); ctx.globalAlpha = Math.pow(c1, 1.5); ctx.fillStyle = C.lime;
-      rrect(G.x0, G.yc - h / 2, G.blockW, h, 4); ctx.fill(); ctx.globalAlpha = 1;
+      const h = lerp(G.blockH, 8, c1); ctx.globalAlpha = Math.pow(c1, 1.5); ctx.fillStyle = C.lime;
+      rrect(CX - G.blockW / 2, G.yc - h / 2, G.blockW, h, 4); ctx.fill(); ctx.globalAlpha = 1;
     }
   } else {
     if (t < 14.72) {

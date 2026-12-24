@@ -1,6 +1,7 @@
 # Novin Hosh Reel · ویدیوی موشن گرافیک نوین هوش
 
-A 15-second, 1920×1080, 60 fps brand reel for **Novin Hosh (نوین هوش)**, built on
+A 15-second, 60 fps brand reel in two formats — `novin-hosh.mp4` (16:9, 1920×1080) and
+`novin-hosh-vertical.mp4` (9:16, 1080×1920, for Reels, Shorts and Telegram) — for **Novin Hosh (نوین هوش)**, built on
 the same code-only engine as `../reel.html`: one canvas for the picture, numpy
 synthesis for the sound. The text is Dari with a few English words.
 
@@ -19,6 +20,8 @@ Vazirmatn and Lalezar (both SIL Open Font License, in `fonts/`).
 ## Rebuild
 ```bash
 python3 soundtrack.py
-NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build
+NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build                     # 16:9
+NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build --format vertical   # 9:16
 ```
-Open `reel.html` in a browser and click to play it live with sound.
+Open `reel.html` (or `reel.html?format=vertical`) in a browser and click to play it live with sound.
+In the vertical format NOVIN HOSH breaks onto two lines, the logo lockup stacks, and the grid turns portrait.
