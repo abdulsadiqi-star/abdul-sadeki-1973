@@ -12,7 +12,8 @@ const WORKERS = +opt('--workers', 4);
 const ONLY = opt('--frames', null);
 const OUT = path.resolve(opt('--out', path.join(__dirname, 'build')));
 const VERT = opt('--format', 'landscape') === 'vertical';
-const page_url = 'file://' + path.join(__dirname, 'reel.html') + '?capture=1' + (VERT ? '&format=vertical' : '');
+const SECONDS = +opt('--seconds', 15), LONG = SECONDS === 30;
+const page_url = 'file://' + path.join(__dirname, 'reel.html') + '?capture=1' + (VERT ? '&format=vertical' : '') + (LONG ? '&seconds=30' : '');
 
 async function worker(frames, dir) {
   const browser = await chromium.launch();
@@ -28,18 +29,18 @@ async function worker(frames, dir) {
 }
 
 (async () => {
-  const dir = path.join(OUT, (ONLY ? 'stills' : 'frames') + (VERT ? '-vertical' : ''));
+  const dir = path.join(OUT, (ONLY ? 'stills' : 'frames') + (VERT ? '-vertical' : '') + (LONG ? '-30' : ''));
   fs.mkdirSync(dir, { recursive: true });
-  const total = 900;
+  const total = SECONDS * 60;
   const list = ONLY ? ONLY.split(',').map(Number) : [...Array(total).keys()];
   const chunks = Array.from({ length: WORKERS }, (_, w) => list.filter((_, i) => i % WORKERS === w));
   const t0 = Date.now();
   await Promise.all(chunks.filter(c => c.length).map(c => worker(c, dir)));
   console.log(`rendered ${list.length} frames in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (ONLY) return;
-  const wav = path.join(__dirname, 'soundtrack.wav');
+  const wav = path.join(__dirname, LONG ? 'soundtrack-30.wav' : 'soundtrack.wav');
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', path.join(dir, 'f_%04d.jpg'),
-    '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-tune', 'film', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', path.join(__dirname, VERT ? 'novin-hosh-vertical.mp4' : 'novin-hosh.mp4')], { stdio: 'inherit' });
+    '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', LONG ? '22' : '20', '-tune', 'film', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', path.join(__dirname, `novin-hosh${VERT ? '-vertical' : ''}${LONG ? '-30s' : ''}.mp4`)], { stdio: 'inherit' });
   process.exit(r.status);
 })();

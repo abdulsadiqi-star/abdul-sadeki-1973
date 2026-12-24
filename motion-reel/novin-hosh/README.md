@@ -17,11 +17,17 @@ Vazirmatn and Lalezar (both SIL Open Font License, in `fonts/`).
 | 10.5–12.45s | 05 Data Field · داده | Brand-green band wipe into a rippling 576-cell grid |
 | 12.45–15s | 06 Novin Hosh | The dots fly into the logo lockup, the site's headline «هوش مصنوعی را درست یاد بگیرید، درست به‌کار ببرید.» and the «نوین هوش را دنبال کنید» button, then everything collapses into one spark |
 
+## 30-second cut
+`novin-hosh-30s.mp4` and `novin-hosh-vertical-30s.mp4` are the calmer versions. They are not a plain
+slow-down: scene time runs through a smooth curve (`KNOTS` in `reel.html`, mirrored in `soundtrack.py`)
+that eases motion and dwells on each readable moment, with a half-time soundtrack of its own.
+
 ## Rebuild
 ```bash
 python3 soundtrack.py
 NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build                     # 16:9
 NODE_PATH=$(npm root -g) node render.js --workers 4 --out /tmp/novin-build --format vertical   # 9:16
 ```
+For 30 seconds, run `python3 soundtrack.py --long` and add `--seconds 30` to the render commands.
 Open `reel.html` (or `reel.html?format=vertical`) in a browser and click to play it live with sound.
 In the vertical format NOVIN HOSH breaks onto two lines, the logo lockup stacks, and the grid turns portrait.

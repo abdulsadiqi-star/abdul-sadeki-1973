@@ -24,7 +24,8 @@
    ===================================================================== */
 const V = new URLSearchParams(location.search).get('format') === 'vertical';   // 1080x1920 for Reels / Shorts / Telegram
 const W = V ? 1080 : 1920, H = V ? 1920 : 1080, CX = W / 2, CY = H / 2;
-const FPS = 60, DUR = 15, FRAMES = FPS * DUR;
+const LONG = new URLSearchParams(location.search).get('seconds') === '30';   // the calmer 30s cut
+const FPS = 60, DUR = LONG ? 30 : 15, FRAMES = FPS * DUR;
 const SUB = 4, SHUTTER = 0.5;
 const BEAT = 0.5;                      // 120 BPM
 
@@ -58,7 +59,39 @@ const E = {
 };
 const imp = (t, t0, k = 10) => t < t0 ? 0 : Math.exp(-(t - t0) * k);
 const spring = (t, t0, f = 28, k = 7) => t < t0 ? 0 : Math.exp(-(t - t0) * k) * Math.sin((t - t0) * f);
-const beatPulse = (t, k = 8) => imp(t, Math.floor(t / BEAT) * BEAT, k);
+let RT = 0;                            // real (output) time of the frame being drawn
+const beatPulse = (t, k = 8) => imp(RT, Math.floor(RT / BEAT) * BEAT, k);
+
+/* ---------- 30s cut: time remap ----------
+   Scenes are written against the 15s timeline. The 30s cut maps output time to
+   scene time through a smooth monotone curve: motion eases down and dwells on
+   every readable moment. [output s, scene s] — soundtrack.py uses the same table. */
+const KNOTS = [[0, 0], [3, 2], [3.75, 2.5], [4.5, 3], [5.25, 3.5], [6, 4], [7, 4.24], [7.65, 4.31], [8, 4.5],
+  [8.9, 5.14], [9.2, 5.31], [9.7, 5.34], [10, 5.5], [10.7, 5.8], [11.75, 5.96], [12, 6], [13, 6.38], [13.8, 6.46], [14, 6.5],
+  [15.4, 6.94], [15.85, 6.98], [16, 7], [16.9, 7.34], [17.7, 7.36], [18, 7.5], [19.2, 8.6], [20.6, 9.6],
+  [21, 9.75], [22, 9.97], [22.5, 10.5], [24, 12], [24.5, 12.45], [26, 13.5], [27, 14.05], [29.2, 14.3], [30, 15]];
+const SLOPES = (() => {                // Fritsch–Carlson tangents: smooth, never runs backwards
+  const d = KNOTS.slice(1).map(([x, y], i) => (y - KNOTS[i][1]) / (x - KNOTS[i][0]));
+  return KNOTS.map((k, i) => i === 0 ? d[0] : i === KNOTS.length - 1 ? d[i - 1] : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+})();
+function warp(t) {
+  if (!LONG) return t;
+  let i = 0; while (i < KNOTS.length - 2 && t >= KNOTS[i + 1][0]) i++;
+  const [x0, y0] = KNOTS[i], [x1, y1] = KNOTS[i + 1], h = x1 - x0, u = clamp((t - x0) / h), u2 = u * u, u3 = u2 * u;
+  return y0 * (2 * u3 - 3 * u2 + 1) + h * SLOPES[i] * (u3 - 2 * u2 + u) + y1 * (-2 * u3 + 3 * u2) + h * SLOPES[i + 1] * (u3 - u2);
+}
+function unwarp(s) {                   // scene time -> output time
+  if (!LONG) return s;
+  let a = 0, b = DUR; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; warp(m) < s ? a = m : b = m; }
+  return a;
+}
+// gentle real-time push-in that keeps the long reading holds alive
+const HOLDS = [[8, 10, .035], [10, 12, .045], [12, 14, .045], [14, 16, .045], [16, 18, .045], [26, 29.2, .035]];
+function pushIn(rt) {
+  if (!LONG) return 1;
+  for (const [a, b, z] of HOLDS) if (rt >= a && rt < b) return 1 + z * prog(rt, a, b);
+  return rt >= 29.2 ? 1 + .035 * (1 - E.inOutCubic(prog(rt, 29.2, 29.7))) : 1;
+}
 function rng(seed) {
   return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -107,8 +140,10 @@ function sparkle(x, y, s, c = ctx) {   // the brand's four-point star
 
 /* ---------- camera shake & flashes ---------- */
 const IMPACTS = [[2.0, 9], [4.5, 18], [5.5, 12], [6.0, 9], [6.5, 9], [7.0, 12], [7.5, 16], [10.0, 28], [10.5, 8], [13.5, 22]];
+let HITS = null, FLASH_AT = null;      // impacts and flashes in output time, so they stay crisp
 function shake(t) {
-  let a = 0; for (const [t0, A] of IMPACTS) a += A * imp(t, t0, 9);
+  HITS ||= IMPACTS.map(([t0, A]) => [unwarp(t0), A]);
+  let a = 0; for (const [t0, A] of HITS) a += A * imp(t, t0, 9);
   return [a * Math.sin(t * 91.7) * Math.cos(t * 13.1), a * Math.sin(t * 77.3 + 1.3)];
 }
 const FLASHES = [[4.5, .5], [5.5, .3], [6.0, .3], [6.5, .3], [7.0, .3], [7.5, .45], [10.0, .7], [13.5, .55]];
@@ -302,6 +337,8 @@ function s3(t) {
 function wBrand(t) {
   bg(C.bg);
   dotGrid(t, .08);
+  // the 30s cut lets every letter settle before the name leaves
+  const [ex, stag, dur] = LONG ? [5.34, .005, .12] : [5.2, .025, .27];
   const lines = V ? ['NOVIN', 'HOSH'] : ['NOVIN HOSH'], size = V ? 270 : 250, gapY = size * 1.02;
   let li = 0, first = 0, last = 0, widest = 0;
   lines.forEach((str, row) => {
@@ -313,7 +350,7 @@ function wBrand(t) {
       const t0 = 4.5 + n * .04, p = prog(t, t0, t0 + .5);
       if (p <= 0) return;
       let y = (1 - E.outBack(p, 1.8)) * -900;
-      y += -E.inBack(prog(t, 5.2 + n * .025, 5.47 + n * .025), 2.2) * 1250;
+      y += -E.inBack(prog(t, ex + n * stag, ex + dur + n * stag), 2.2) * 1250;
       const sq = spring(t, t0 + .27, 30, 9) * .16;
       const depth = 6 * E.outCubic(prog(t, t0 + .3, t0 + .6));
       const hosh = V ? row === 1 : i > 5;
@@ -323,11 +360,11 @@ function wBrand(t) {
       ctx.restore();
     });
   });
-  const fp = E.outCubic(prog(t, 4.85, 5.1)), fx = E.inBack(prog(t, 5.2, 5.42), 2);
+  const fp = E.outCubic(prog(t, 4.85, 5.1)), fx = E.inBack(prog(t, ex, ex + (LONG ? .14 : .22)), 2);
   if (fp > 0) {
     ctx.globalAlpha = fp; fa('نوین هوش', CX, first - .727 * size - 135 + (1 - fp) * 30 - fx * 600, 84, C.lime); ctx.globalAlpha = 1;
   }
-  const uw = widest * E.outExpo(prog(t, 4.95, 5.25)), cut = widest * E.inExpo(prog(t, 5.18, 5.42));
+  const uw = widest * E.outExpo(prog(t, 4.95, 5.25)), cut = widest * E.inExpo(prog(t, ex - .02, ex + (LONG ? .15 : .22)));
   ctx.fillStyle = C.lime; ctx.fillRect(CX - widest / 2 + cut, last + 44, Math.max(0, uw - cut), 14);
 }
 // words of an RTL phrase, each positioned so the whole phrase stays shaped and centred
@@ -680,9 +717,11 @@ function s6(t) {
 /* =====================================================================
    compositor
    ===================================================================== */
-function drawScene(t) {
+function drawScene(rt) {
+  RT = rt; const t = warp(rt);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  const [sx, sy] = shake(t); ctx.translate(sx, sy);
+  const [sx, sy] = shake(rt); ctx.translate(sx, sy);
+  const z = pushIn(rt); ctx.translate(CX, CY); ctx.scale(z, z); ctx.translate(-CX, -CY);
   if (t < 2) s1(t); else if (t < 4.5) s2(t); else if (t < 7.5) s3(t);
   else if (t < 10.91) s4(t); else if (t < 12.45) s5(t); else s6(t);
   if (t >= 10.5 && t < 11.4) bands(t);
@@ -696,10 +735,11 @@ const GRAIN = [0, 1, 2].map(s => { const c = document.createElement('canvas'); c
   x.putImageData(d, 0, 0); return octx.createPattern(c, 'repeat'); });
 const SECTIONS = [[0, '01', 'GENESIS', 'آغاز'], [2, '02', 'FORM', 'شکل'], [4.5, '03', 'KINETIC TYPE', 'تایپوگرافی'],
   [7.5, '04', 'NEURAL NET', 'شبکهٔ عصبی'], [10.5, '05', 'DATA FIELD', 'داده'], [12.45, '06', 'NOVIN HOSH', 'نوین هوش']];
-function post(t, f) {
-  const o = octx; o.setTransform(1, 0, 0, 1, 0, 0);
+function post(rt, f) {
+  const t = warp(rt), o = octx;
+  FLASH_AT ||= FLASHES.map(([t0, a]) => [unwarp(t0), a]); o.setTransform(1, 0, 0, 1, 0, 0);
   o.globalAlpha = 1; o.drawImage(vig, 0, 0);
-  let fl = 0; for (const [t0, a] of FLASHES) fl += a * imp(t, t0, 22);
+  let fl = 0; for (const [t0, a] of FLASH_AT) fl += a * imp(rt, t0, LONG ? 16 : 22) * (LONG ? .75 : 1);
   if (fl > 0) { o.globalAlpha = Math.min(1, fl); o.fillStyle = '#f2ffd8'; o.fillRect(0, 0, W, H); o.globalAlpha = 1; }
   const gr = rng(f * 7 + 3), gx = Math.floor(gr() * 256), gy = Math.floor(gr() * 256);
   o.save(); o.scale(2, 2); o.translate(-gx, -gy); o.fillStyle = GRAIN[f % 3]; o.fillRect(0, 0, W / 2 + 256, H / 2 + 256); o.restore();
@@ -713,7 +753,7 @@ function post(t, f) {
   const bw = o.measureText('NOVIN HOSH  ✦').width;
   o.font = `600 19px ${VZ}`; o.direction = 'rtl'; o.textAlign = 'left'; o.fillText('نوین هوش', m + 34 + bw + 14, m + 6); o.direction = 'ltr';
   o.font = `600 17px ${MONO}`;
-  const ss = Math.floor(t), ff = Math.floor((t - ss) * FPS);
+  const ss = Math.floor(rt), ff = Math.floor((rt - ss) * FPS);
   o.textAlign = 'right'; o.fillText(`00:00:${String(ss).padStart(2, '0')}:${String(ff).padStart(2, '0')}`, W - m - 34, m + 4);
   o.fillText(`F ${String(f).padStart(4, '0')} / ${FRAMES}`, W - m - 34, H - m - 4);
   o.fillRect(W - m - 34 - 360, H - m - 30, 360 * (f / (FRAMES - 1)), 3);
@@ -753,6 +793,7 @@ window.FRAMES = FRAMES;
   if (new URLSearchParams(location.search).has('capture')) return;
   const music = document.getElementById('music'); let start = null;
   renderFrame(0, 1);
+  if (LONG) music.src = 'soundtrack-30.wav';
   out.addEventListener('click', () => { start = performance.now(); music.currentTime = 0; music.play().catch(() => {}); });
   (function loop(now) {
     if (start !== null) {
