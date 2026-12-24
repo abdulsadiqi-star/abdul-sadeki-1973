@@ -1,16 +1,10 @@
-// node render.js                -> out/agent-flow.mp4 + out/narration.srt
+// node render.js                -> out/agent-flow.mp4, or out/agent-flow-voice.mp4 when assets/voice.mp3 exists
 // node render.js --stills 1,12  -> out/still-<t>.jpg for quick checks
 const http = require('http'), fs = require('fs'), path = require('path');
 const { spawn } = require('child_process');
 const { chromium } = require('playwright');
 const root = __dirname, out = path.join(root, 'out');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
-
-function srt(cfg) {
-  const ts = s => new Date(Math.round(s * 1000)).toISOString().substr(11, 12).replace('.', ',');
-  let t = 0;
-  return cfg.scenes.map((s, i) => { const a = t; t += s.dur; return `${i + 1}\n${ts(a + .2)} --> ${ts(t - .1)}\n${s.narration}\n`; }).join('\n');
-}
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -28,9 +22,11 @@ function srt(cfg) {
   if (stills > 0) {
     for (const t of process.argv[stills + 1].split(',')) fs.writeFileSync(path.join(out, `still-${t}.jpg`), Buffer.from(await grab(+t), 'base64'));
   } else {
-    fs.writeFileSync(path.join(out, 'narration.srt'), srt(JSON.parse(fs.readFileSync(path.join(root, 'script.json')))));
+    const { audio } = JSON.parse(fs.readFileSync(path.join(root, 'script.json')));
+    const voice = audio && fs.existsSync(path.join(root, audio)) ? path.join(root, audio) : null;
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, 'agent-flow.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+      ...(voice ? ['-i', voice, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11,apad', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-t', String(total)] : []),
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, voice ? 'agent-flow-voice.mp4' : 'agent-flow.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
     const frames = Math.round(total * fps);
     for (let i = 0; i < frames; i++) {
       if (!ff.stdin.write(Buffer.from(await grab(i / fps), 'base64'))) await new Promise(r => ff.stdin.once('drain', r));

@@ -144,101 +144,101 @@ function panel(color) {
 
 // ---------- step visuals (t = seconds inside the scene) ----------
 const STEPS = [
-  { title: 'کاربر سؤال می‌پرسد', en: 'User Input', cap: 'همه‌چیز با یک سؤال شروع می‌شود', draw(t) {
+  { title: 'کاربر سؤال می‌پرسد', en: 'User Input', cap: 'همه‌چیز با یک سؤال شروع می‌شود', draw(t, q) {
     ctx.save(); rr(ctx, 130, 1085, 230, 265, 30); ctx.clip(); cover(ctx, IMG.boy, 130, 1085, 230, 265); ctx.restore();
-    rise(.7, t, () => {
+    rise(q[0], t, () => {
       box(ctx, 260, 805, 690, 240, 36, '#fff');
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(420, 1040); ctx.lineTo(372, 1105); ctx.lineTo(500, 1040); ctx.fill();
     });
     ['قیمت ۵۰۰٬۰۰۰ است', '۱۰ فیصد تخفیف بده.', 'قیمت نهایی چند می‌شود؟'].forEach((s, i) =>
-      rise(1.2 + i * .9, t, () => txt(ctx, s, 605, 855 + i * 70, 46, '#161229', 700), 20));
-    rise(3.8, t, () => pill('User', 680, 1220, 38, 1, '#ff5c8a'));
+      rise(q[i + 1], t, () => txt(ctx, s, 605, 855 + i * 70, 46, '#161229', 700), 20));
+    rise(q[4], t, () => pill('User', 680, 1220, 38, 1, '#ff5c8a'));
   } },
-  { title: 'ایجنت فکر می‌کند', en: 'Understand & Plan', cap: 'تحلیل درخواست و انتخاب ابزار مناسب', draw(t) {
+  { title: 'ایجنت فکر می‌کند', en: 'Understand & Plan', cap: 'تحلیل درخواست و انتخاب ابزار مناسب', draw(t, q) {
     ctx.save(); ctx.beginPath(); ctx.arc(310, 1070, 180, 0, 7); ctx.fillStyle = '#d6e9ff'; ctx.fill(); ctx.clip();
     cover(ctx, IMG.robot, 130, 890 + Math.sin(t * 2.2) * 6, 360, 360); ctx.restore();
-    const pick = t > 3.6;
-    ['send_email', 'calculate_discount', 'get_weather'].forEach((n, i) => rise(1 + i * .35, t, () => {
+    const pick = t > q[1];
+    ['send_email', 'calculate_discount', 'get_weather'].forEach((n, i) => rise(q[0] + i * .35, t, () => {
       const on = pick && i === 1, y = 900 + i * 140;
       ctx.save(); if (pick && !on) ctx.globalAlpha *= .3;
       box(ctx, 530, y, 420, 100, 24, on ? '#4da3ff' : '#1d2230', on ? '#cfe6ff' : '#3a4258');
       txt(ctx, n, 740, y + 52, 32, on ? '#04101f' : '#dfe5f2', 700, 'M'); ctx.restore();
     }));
-    check(ctx, 945, 1040, 34, (t - 3.9) / .4);
+    check(ctx, 945, 1040, 34, (t - q[1] - .3) / .4);
   } },
-  { title: 'سکیما؛ راهنمای ابزار', en: 'Tool Schema', cap: 'مشخص می‌کند ابزار چه ورودی‌هایی لازم دارد', draw(t) {
-    const hi = t > 6 ? 4 : t > 4.8 ? 3 : -1;
+  { title: 'سکیما؛ راهنمای ابزار', en: 'Tool Schema', cap: 'مشخص می‌کند ابزار چه ورودی‌هایی لازم دارد', draw(t, q) {
+    const hi = t > q[2] ? 4 : t > q[1] ? 3 : -1;
     code(ctx, ['{', '  "name": "calculate_discount",', '  "parameters": {', '    "price": "number",', '    "discount_percent": "number"', '  }', '}'],
-      150, 860, 34, 72, (t - .6) * 42, hi, 780);
+      150, 860, 34, 72, (t - q[0]) * 22, hi, 780);
   } },
-  { title: 'آرگیومنت‌ها آماده می‌شوند', en: 'Prepare Arguments', cap: 'مقدارهای واقعی از سؤال کاربر گرفته می‌شوند', draw(t) {
-    rise(.5, t, () => { box(ctx, 170, 815, 740, 110, 28, '#fff'); txt(ctx, 'قیمت ۵۰۰٬۰۰۰ است، ۱۰ فیصد تخفیف', 540, 872, 40, '#161229', 700); });
-    code(ctx, ['{', '  "price":', '  "discount_percent":', '}'], 160, 1030, 38, 90, (t - 1) * 30);
-    [['500000', 700, 440, 1120, 2.8], ['10', 320, 660, 1210, 3.9]].forEach(([v, x0, x1, y1, t0]) => {
+  { title: 'آرگیومنت‌ها آماده می‌شوند', en: 'Prepare Arguments', cap: 'مقدارهای واقعی از سؤال کاربر گرفته می‌شوند', draw(t, q) {
+    rise(q[0], t, () => { box(ctx, 170, 815, 740, 110, 28, '#fff'); txt(ctx, 'قیمت ۵۰۰٬۰۰۰ است، ۱۰ فیصد تخفیف', 540, 872, 40, '#161229', 700); });
+    code(ctx, ['{', '  "price":', '  "discount_percent":', '}'], 160, 1030, 38, 90, (t - q[1]) * 18);
+    [['500000', 700, 440, 1120, q[2]], ['10', 320, 660, 1210, q[3]]].forEach(([v, x0, x1, y1, t0]) => {
       const k = inOut((t - t0) / 1); if (t < t0) return;
       const x = lerp(x0, x1 + 80, k), y = lerp(872, y1, k);
       box(ctx, x - 95, y - 36, 190, 72, 20, '#ffc233');
       txt(ctx, v, x, y + 2, 40, '#211800', 700, 'M');
     });
   } },
-  { title: 'دیسپچ: ابزار پیدا می‌شود', en: 'Dispatch Tool', cap: 'ابزار درست را از روی نام پیدا و صدا می‌زند', draw(t) {
+  { title: 'دیسپچ: ابزار پیدا می‌شود', en: 'Dispatch Tool', cap: 'ابزار درست را از روی نام پیدا و صدا می‌زند', draw(t, q) {
     code(ctx, ['def dispatch_tool(tool_name, arguments):', '    tool_function = TOOL_FUNCTIONS[tool_name]', '    result = tool_function(**arguments)', '    return result'],
-      140, 850, 29, 68, (t - .5) * 75, t > 3 ? Math.min(3, Math.floor((t - 3) / 1.3) + 1) : -1, 810);
-    rise(3, t, () => {
+      140, 850, 29, 68, (t - q[0]) * 38, t > q[3] ? 2 : t > q[1] ? 1 : -1, 810);
+    rise(q[2], t, () => {
       box(ctx, 140, 1170, 330, 130, 26, '#241a3d', '#b07cff', 3); txt(ctx, 'tool_name', 305, 1235, 34, '#e9ddff', 700, 'M');
       box(ctx, 610, 1170, 330, 130, 26, '#241a3d', '#b07cff', 3); txt(ctx, 'Function', 775, 1235, 38, '#e9ddff', 600, 'P');
     });
-    if (t > 3.6) {
+    if (t > q[2] + .7) {
       ctx.strokeStyle = '#b07cff'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 70;
-      ctx.beginPath(); ctx.moveTo(485, 1235); ctx.lineTo(lerp(485, 595, clamp(t - 3.6)), 1235); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(485, 1235); ctx.lineTo(lerp(485, 595, clamp(t - q[2] - .7)), 1235); ctx.stroke(); ctx.setLineDash([]);
     }
   } },
-  { title: 'تابع پایتون کار را انجام می‌دهد', en: 'Function (Tool)', cap: 'همان کدی که تخفیف را محاسبه می‌کند', draw(t) {
+  { title: 'تابع پایتون کار را انجام می‌دهد', en: 'Function (Tool)', cap: 'همان کدی که تخفیف را محاسبه می‌کند', draw(t, q) {
     code(ctx, ['def calculate_discount(price, discount_percent):', '    discount = price * (discount_percent / 100)', '    final_price = price - discount', '    return final_price'],
-      135, 845, 27, 64, (t - .5) * 80, t > 6.6 ? 3 : t > 5 ? 2 : t > 3.4 ? 1 : -1, 815);
-    rise(3.4, t, () => { box(ctx, 160, 1110, 760, 90, 22, '#2a1620'); txt(ctx, '500000 × 10 / 100 = 50000', 540, 1157, 40, '#ffb3c1', 700, 'M'); });
-    rise(5, t, () => { box(ctx, 160, 1220, 760, 90, 22, '#13291f'); txt(ctx, '500000 − 50000 = 450000', 540, 1267, 40, '#a9f0c6', 700, 'M'); });
+      135, 845, 27, 64, (t - q[0]) * 45, t > q[2] + 1.6 ? 3 : t > q[2] ? 2 : t > q[1] ? 1 : -1, 815);
+    rise(q[1], t, () => { box(ctx, 160, 1110, 760, 90, 22, '#2a1620'); txt(ctx, '500000 × 10 / 100 = 50000', 540, 1157, 40, '#ffb3c1', 700, 'M'); });
+    rise(q[2], t, () => { box(ctx, 160, 1220, 760, 90, 22, '#13291f'); txt(ctx, '500000 − 50000 = 450000', 540, 1267, 40, '#a9f0c6', 700, 'M'); });
   } },
-  { title: 'رَن‌تایم: اجرای واقعی', en: 'Execute Code', cap: 'کد واقعاً اجرا و نتیجه محاسبه می‌شود', draw(t) {
+  { title: 'رَن‌تایم: اجرای واقعی', en: 'Execute Code', cap: 'کد واقعاً اجرا و نتیجه محاسبه می‌شود', draw(t, q) {
     const spin = t * 1.8;
     gear(ctx, 470, 940, 130, 10, spin, '#38c6f4'); gear(ctx, 660, 1030, 85, 8, -spin * 1.32 + .25, '#8fdcf7');
-    rise(.6, t, () => { box(ctx, 150, 1140, 780, 100, 24, '#14202b', '#38c6f4'); txt(ctx, 'calculate_discount(500000, 10)', 540, 1192, 36, '#dff6ff', 700, 'M'); });
-    const k = inOut((t - 1.4) / 3.6);
+    rise(q[0], t, () => { box(ctx, 150, 1140, 780, 100, 24, '#14202b', '#38c6f4'); txt(ctx, 'calculate_discount(500000, 10)', 540, 1192, 36, '#dff6ff', 700, 'M'); });
+    const k = inOut((t - q[0]) / (q[1] - q[0]));
     box(ctx, 150, 1282, 780, 22, 11, '#1d2733'); box(ctx, 150, 1282, Math.max(22, 780 * k), 22, 11, k >= 1 ? '#4cd97b' : '#38c6f4');
   } },
-  { title: 'نتیجه برمی‌گردد', en: 'Observation', cap: 'خروجی ابزار دوباره به ایجنت داده می‌شود', draw(t) {
+  { title: 'نتیجه برمی‌گردد', en: 'Observation', cap: 'خروجی ابزار دوباره به ایجنت داده می‌شود', draw(t, q) {
     box(ctx, 150, 830, 320, 140, 30, '#14231c', '#46d68c', 3); txt(ctx, 'Tool', 310, 902, 56, '#fff', 600, 'P');
     ctx.save(); rr(ctx, 620, 1070, 300, 260, 30); ctx.fillStyle = '#d6e9ff'; ctx.fill(); ctx.clip(); cover(ctx, IMG.robot, 620, 1060, 300, 300); ctx.restore();
     ctx.strokeStyle = '#46d68c'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 70;
     ctx.beginPath(); ctx.moveTo(310, 990); ctx.quadraticCurveTo(310, 1200, 600, 1200); ctx.stroke(); ctx.setLineDash([]);
-    if (t > 1) {
-      const k = inOut((t - 1) / 2.4);
+    if (t > q[0]) {
+      const k = inOut((t - q[1]) / (q[2] - q[1]));
       const x = (1 - k) * (1 - k) * 310 + 2 * (1 - k) * k * 310 + k * k * 475, y = (1 - k) * (1 - k) * 990 + 2 * (1 - k) * k * 1200 + k * k * 1200;
       box(ctx, x - 130, y - 48, 260, 96, 24, '#fff'); txt(ctx, '450000', x, y + 2, 52, '#14503a', 700, 'M');
     }
-    check(ctx, 910, 1080, 46, (t - 3.6) / .45);
+    check(ctx, 910, 1080, 46, (t - q[2] - .2) / .45);
   } },
-  { title: 'پاسخ نهایی', en: 'Final Answer', cap: 'ایجنت نتیجه را به زبان ساده می‌گوید', draw(t) {
-    rise(.8, t, () => { box(ctx, 160, 815, 760, 250, 36, '#fff'); });
-    rise(1.4, t, () => txt(ctx, 'قیمت نهایی بعد از ۱۰ فیصد تخفیف:', 540, 885, 42, '#161229', 700), 20);
-    rise(2.4, t, () => txt(ctx, '۴۵۰٬۰۰۰', 540, 992, 92, '#6c3df4', 800), 30);
+  { title: 'پاسخ نهایی', en: 'Final Answer', cap: 'ایجنت نتیجه را به زبان ساده می‌گوید', draw(t, q) {
+    rise(q[0], t, () => { box(ctx, 160, 815, 760, 250, 36, '#fff'); });
+    rise(q[1], t, () => txt(ctx, 'قیمت نهایی بعد از ۱۰ فیصد تخفیف:', 540, 885, 42, '#161229', 700), 20);
+    rise(q[2], t, () => txt(ctx, '۴۵۰٬۰۰۰', 540, 992, 92, '#6c3df4', 800), 30);
     ctx.save(); rr(ctx, 410, 1095, 260, 250, 30); ctx.fillStyle = '#e6ddff'; ctx.fill(); ctx.clip(); cover(ctx, IMG.robot2, 410, 1095, 260, 369); ctx.restore();
-    check(ctx, 740, 1210, 62, (t - 3.4) / .45);
+    check(ctx, 740, 1210, 62, (t - q[3]) / .45);
   } }
 ];
 
 // ---------- scenes ----------
 let SCENES = [], TOTAL = 0;
-function heading(t, lines, sub, btn) {
+function heading(t, lines, sub, btn, at) {
   const y0 = CY - 70 - (lines.length - 1) * 55;
   ctx.save(); const g = ctx.createRadialGradient(CX, CY, 60, CX, CY, 520);
   g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, CY - 520, W, 1040); ctx.restore();
-  lines.forEach((l, i) => rise(.15 + i * .2, t, () => txt(ctx, l, CX, y0 + i * 118, 86, '#fff', 800)));
+  lines.forEach((l, i) => rise(i ? (at.length > 3 ? at[1] : at[0] + .2) : at[0], t, () => txt(ctx, l, CX, y0 + i * 118, 86, '#fff', 800)));
   const yb = y0 + (lines.length - 1) * 118;
-  rise(.7, t, () => txt(ctx, sub, CX, yb + 110, 40, '#c9ccd4', 400));
-  rise(1.1, t, () => pill(btn, CX, yb + 215, 34));
+  rise(at[at.length - 2], t, () => txt(ctx, sub, CX, yb + 110, 40, '#c9ccd4', 400));
+  rise(at[at.length - 1], t, () => pill(btn, CX, yb + 215, 34));
 }
-function stepScene(i, t) {
+function stepScene(i, t, q) {
   const s = STEPS[i], c = COL[i];
   rise(.05, t, () => pill(`مرحلهٔ ${fa(i + 1)} از ۹`, CX, 505, 32, 1, c, '#0b0b10'));
   rise(.15, t, () => txt(ctx, s.title, CX, 612, 68, '#fff', 800));
@@ -247,20 +247,21 @@ function stepScene(i, t) {
   ctx.save(); ctx.globalAlpha *= clamp((t - .1) / .3);
   const my = PANEL.y + PANEL.h / 2;
   ctx.translate(CX, my); ctx.rotate((1 - k) * -.35); ctx.scale(.35 + .65 * k, .35 + .65 * k); ctx.translate(-CX, -my);
-  panel(c); s.draw(t); ctx.restore();
+  panel(c); s.draw(t, q); ctx.restore();
   rise(.9, t, () => txt(ctx, s.cap, CX, 1440, 40, '#c9ccd4', 500));
 }
-function summary(t) {
+function summary(t, q) {
   rise(.1, t, () => txt(ctx, 'خلاصهٔ مسیر', CX, 545, 76, '#fff', 800));
   const names = [['User', 'سؤال'], ['Agent', 'تصمیم'], ['Schema', 'راهنما'], ['Argument', 'مقادیر'], ['Dispatch', 'اجرا'], ['Function', 'تابع'], ['Runtime', 'اجرای واقعی'], ['Observation', 'نتیجه'], ['Answer', 'پاسخ']];
-  names.forEach(([en, f], i) => rise(.5 + i * .5, t, () => {
+  const at = [q[0], q[1], q[2], q[2] + .5, q[3], q[3] + .45, q[3] + .9, q[4], q[5]];
+  names.forEach(([en, f], i) => rise(at[i], t, () => {
     const col = 2 - (i % 3), row = Math.floor(i / 3), x = 100 + col * 305, y = 660 + row * 250;   // right-to-left order
     box(ctx, x, y, 270, 210, 34, '#10121a', COL[i], 4);
     ctx.fillStyle = COL[i]; ctx.beginPath(); ctx.arc(x + 135, y + 52, 32, 0, 7); ctx.fill();
     txt(ctx, fa(i + 1), x + 135, y + 55, 36, '#0b0b10', 800);
     txt(ctx, en, x + 135, y + 122, 34, '#fff', 600, 'P'); txt(ctx, f, x + 135, y + 172, 32, '#b9bdc8', 400);
   }));
-  rise(5.4, t, () => txt(ctx, 'فکر ← انتخاب ← اجرا ← نتیجه ← پاسخ', CX, 1465, 42, '#fff', 700));
+  rise(q[5] + .7, t, () => txt(ctx, 'فکر ← انتخاب ← اجرا ← نتیجه ← پاسخ', CX, 1465, 42, '#fff', 700));
 }
 window.draw = function (t) {
   let n = 0; while (n < SCENES.length - 1 && t >= SCENES[n + 1].start) n++;
@@ -276,10 +277,10 @@ window.draw = function (t) {
   const outK = n < SCENES.length - 1 ? clamp((sc.start + sc.dur - t) / .35) : 1;
   ctx.save(); ctx.globalAlpha = outK;
   const m = 1 - (1 - outK) * .08; ctx.translate(CX, CY); ctx.scale(m, m); ctx.translate(-CX, -CY);
-  if (sc.id === 'intro') heading(lt, ['مسیر کامل Agent', 'چگونه کار می‌کند؟'], 'از سؤال کاربر تا پاسخ نهایی', 'با یک مثال ساده: محاسبهٔ تخفیف');
-  else if (sc.id === 'sum') summary(lt);
-  else if (sc.id === 'outro') heading(lt, ['فکر. اجرا. پاسخ.'], 'ساختن ایجنت‌های هوشمند با Python', 'ما را دنبال کنید');
-  else stepScene(+sc.id.slice(1) - 1, lt);
+  if (sc.id === 'intro') heading(lt, ['مسیر کامل Agent', 'چگونه کار می‌کند؟'], 'از سؤال کاربر تا پاسخ نهایی', 'با یک مثال ساده: محاسبهٔ تخفیف', sc.cues);
+  else if (sc.id === 'sum') summary(lt, sc.cues);
+  else if (sc.id === 'outro') heading(lt, ['فکر. اجرا. پاسخ.'], 'ساختن ایجنت‌های هوشمند با Python', 'ما را دنبال کنید', sc.cues);
+  else stepScene(+sc.id.slice(1) - 1, lt, sc.cues);
   ctx.restore();
   if (/^s\d$/.test(sc.id)) {                              // progress dots, right to left
     const i = +sc.id.slice(1) - 1;
